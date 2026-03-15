@@ -1,146 +1,132 @@
 <?php
 class Arena
 {
-    private $character1;
-    private $character2;
-    private $round = 0;
+    private int $round = 0;
 
-    public function __construct(Character $p1, Character $p2)
+    private function hpBar(float $current, float $max, int $size = 20): string
     {
-        $this->character1 = $p1;
-        $this->character2 = $p2;
+        $filled = (int) round(($current / $max) * $size);
+        $empty = $size - $filled;
+        $bar = str_repeat("█", $filled) . str_repeat("░", $empty);
+
+        if ($filled > $size * 0.6) {
+            $color = "\033[32m";
+        } elseif ($filled > $size * 0.3) {
+            $color = "\033[33m";
+        } else {
+            $color = "\033[31m";
+        }
+
+        return $color . "[" . $bar . "]\033[0m " . (int)$current . "/" . (int)$max;
     }
 
-    public function startInteractiveBattle(Character $player, Character $enemy)
+    public function startBattle(Character $p1, Character $p2): void
     {
         $this->round = 0;
-        $playerDefendingThisTurn = false;
 
         echo "====================================\n";
-        echo " BATALHA INTERATIVA COMEÇA AGORA! \n";
-        echo " Você controla: " . $player->getName() . "\n";
-        echo " Oponente: " . $enemy->getName() . "\n";
+        echo "       BATALHA 1v1 COMEÇA!\n";
+        echo " Jogador 1: " . $p1->getName() . "\n";
+        echo " Jogador 2: " . $p2->getName() . "\n";
         echo "====================================\n\n";
+        sleep(1);
 
-        while ($player->getHp() > 0 && $enemy->getHp() > 0) {
+        while ($p1->isAlive() && $p2->isAlive()) {
             $this->round++;
             echo "\n--- Rodada $this->round ---\n\n";
+            $this->showStatus($p1, $p2);
 
-            $this->showStatus($player, $enemy);
+            echo "\n\033[33m>>> Turno de " . $p1->getName() . " (Jogador 1) <<<\033[0m\n";
+            $choice1 = $this->getPlayerChoice($p1);
 
-            $this->showTurnOptions($player);
-            $choice = (int) trim(fgets(STDIN));
+            echo "\n\033[36m>>> Turno de " . $p2->getName() . " (Jogador 2) <<<\033[0m\n";
+            $choice2 = $this->getPlayerChoice($p2);
 
-            $player->resetDefending();
-            $playerDefendingThisTurn = false;
+            echo "\n--- Ações da rodada ---\n\n";
 
-            $this->handlePlayerAction($choice, $player, $enemy);
+            $p1->resetDefending();
+            $p2->resetDefending();
 
-            if ($enemy->getHp() <= 0) break;
+            if ($choice1 === 3) $p1->startDefending();
+            if ($choice2 === 3) $p2->startDefending();
 
-            if ($choice === 3) {
-                $player->startDefending();
-                $playerDefendingThisTurn = true;
-            }
+            $this->resolveAction($choice1, $p1, $p2);
+            if (!$p2->isAlive()) break;
 
-            if ($enemy->getHp() > 0) {
-                echo "\n" . $enemy->getName() . " está pensando...\n";
-                sleep(1);
-
-                $this->enemyAIAction($enemy, $player);
-
-                if ($playerDefendingThisTurn) {
-                    $player->resetDefending();
-                }
-
-                if ($player->getHp() <= 0) break;
-            }
+            $this->resolveAction($choice2, $p2, $p1);
+            if (!$p1->isAlive()) break;
 
             sleep(1);
         }
 
+        $winner  = $p1->isAlive() ? $p1 : $p2;
+        $winnerN = $p1->isAlive() ? "JOGADOR 1" : "JOGADOR 2";
+
         echo "\n====================================\n";
-        if ($player->getHp() > 0) {
-            echo "  VOCÊ VENCEU! " . $player->getName() . " é o campeão!\n";
-        } else {
-            echo "  DERROTA... " . $enemy->getName() . " venceu.\n";
-        }
+        echo "        FIM DE BATALHA!\n";
+        echo "====================================\n";
+        echo "  Vencedor:       $winnerN - " . $winner->getName() . "\n";
+        echo "  Turnos:         " . $this->round . "\n";
+        echo "  HP restante:    " . (int)$winner->getHp() . "/" . (int)$winner->getMaxHp() . "\n";
         echo "====================================\n\n";
     }
 
-    private function attack(Character $attacker, Character $defender)
+    private function getPlayerChoice(Character $player): int
     {
-        $baseDamage = $attacker->getAttack();
-        $reduction = $defender->getDefense() * 0.4;
-        $finalDamage = max(1, $baseDamage - $reduction);
+        $usesLeft = Character::SPECIAL_MAX_USES - $player->getSpecialUses();
+        $specialStatus = $usesLeft <= 0
+            ? "\033[31m(esgotada)\033[0m"
+            : "\033[32m($usesLeft usos restantes)\033[0m";
 
-        if (rand(1, 100) <= $attacker->getIntelligence() / 5) {
-            $finalDamage *= 1.5;
-            echo $attacker->getName() . " acertou um golpe CRÍTICO!\n";
+        while (true) {
+            echo "O que " . $player->getName() . " vai fazer?\n";
+            echo "1) Atacar\n";
+            echo "2) Usar habilidade especial (" . $player->getEspecial() . ") $specialStatus\n";
+            echo "3) Defender (reduz dano recebido pela metade + chance de contra-ataque)\n";
+            echo "Escolha (1-3): ";
+
+            $input = trim(fgets(STDIN));
+
+            if (is_numeric($input) && (int)$input >= 1 && (int)$input <= 3) {
+                echo "\033[2J\033[H";
+                return (int)$input;
+            }
+
+            echo "\033[31m[ERRO] Entrada inválida! Digite apenas 1, 2 ou 3.\033[0m\n\n";
         }
-
-        if ($defender->isDefending()) {
-            $finalDamage = max(1, $finalDamage * 0.5);
-            echo $defender->getName() . " está defendendo! Dano reduzido pela metade!\n";
-        }
-
-        $defender->takeDamage($finalDamage);
-
-        echo $attacker->getName() . " ataca " . $defender->getName() . "!\n";
-        echo "Dano causado: " . round($finalDamage) . "\n";
-        echo $defender->getName() . " agora tem " . $defender->getHp() . " de vida.\n\n";
     }
 
-    private function showStatus(Character $p1, Character $p2)
-    {
-        echo "Seu status:    " . $p1->getName() . " | HP: " . $p1->getHp() . "\n";
-        echo "Inimigo:       " . $p2->getName() . " | HP: " . $p2->getHp() . "\n";
-        echo "------------------------\n";
-    }
-
-    private function showTurnOptions(Character $player)
-    {
-        echo "\nO que você vai fazer, " . $player->getName() . "?\n";
-        echo "1) Atacar normalmente\n";
-        echo "2) Usar habilidade especial (" . $player->getEspecial() . ")\n";
-        echo "3) Defender (reduz dano recebido pela metade)\n";
-        echo "\nEscolha (1-3): ";
-    }
-
-    private function handlePlayerAction(int $choice, Character $player, Character $enemy)
+    private function resolveAction(int $choice, Character $attacker, Character $defender): void
     {
         switch ($choice) {
             case 1:
-                $this->attack($player, $enemy);
+                $attacker->attack($defender);
+                if ($defender->isCurrentlyDefending() && $defender->isAlive()) {
+                    $defender->tryCounterAttack($attacker);
+                }
                 break;
 
             case 2:
-                $damage = $player->getAttack() * 1.8;
-                $enemy->takeDamage($damage);
-                echo $player->getName() . " usou " . $player->getEspecial() . "!\n";
-                echo "Dano massivo: " . round($damage) . "!\n";
+                try {
+                    $attacker->useSpecial($defender);
+                } catch (InvalidActionException $e) {
+                    echo $e->getFormattedMessage() . "\n";
+                    echo $attacker->getName() . " perdeu o turno!\n\n";
+                }
                 break;
 
             case 3:
-                echo $player->getName() . " entrou em posição de DEFESA!\n";
-                echo "O próximo ataque do inimigo será reduzido pela metade.\n";
-                break;
-
-            default:
-                echo "Opção inválida! Você perde o turno.\n";
+                echo $attacker->getName() . " entrou em posição de DEFESA!\n\n";
                 break;
         }
     }
 
-    private function enemyAIAction(Character $enemy, Character $player)
+    private function showStatus(Character $p1, Character $p2): void
     {
-        if (rand(1, 100) <= 80) {
-            $this->attack($enemy, $player);
-        } else {
-            $damage = $enemy->getAttack() * 1.4;
-            $player->takeDamage($damage);
-            echo $enemy->getName() . " usou uma técnica rápida!\n";
-            echo "Dano: " . round($damage) . "\n";
-        }
+        echo "\033[33mJogador 1 - " . $p1->getName() . "\033[0m\n";
+        echo "HP: " . $this->hpBar($p1->getHp(), $p1->getMaxHp()) . "\n\n";
+        echo "\033[36mJogador 2 - " . $p2->getName() . "\033[0m\n";
+        echo "HP: " . $this->hpBar($p2->getHp(), $p2->getMaxHp()) . "\n";
+        echo "------------------------\n";
     }
 }
