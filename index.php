@@ -1,9 +1,9 @@
 <?php
-require_once "IFightable.php";
-require_once "InvalidActionException.php";
-require_once "Character.php";
-require_once "Fighter.php";
-require_once "Arena.php";
+require_once __DIR__ . "/IFightable.php";
+require_once __DIR__ . "/InvalidActionException.php";
+require_once __DIR__ . "/character.php";
+require_once __DIR__ . "/Fighter.php";
+require_once __DIR__ . "/arena.php";
 
 $reset   = "\033[0m";
 $yellow  = "\033[33m";
