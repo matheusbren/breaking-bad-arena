@@ -2,6 +2,8 @@
 
 Jogo de batalha 1v1 em PHP no terminal, baseado nos personagens da série **Breaking Bad**.
 
+![Uma batalha no terminal: Heisenberg contra Gus Fring, em três rodadas](docs/arena.gif)
+
 ## Como jogar
 
 **Requisitos:** PHP 8.0 ou superior instalado.
@@ -22,17 +24,17 @@ A batalha continua até um dos personagens chegar a 0 de HP.
 
 | Personagem       | HP   | Ataque | Defesa | Inteligência | Especial           |
 |------------------|------|--------|--------|--------------|--------------------|
-| Heisenberg       | 2000 | 820    | 540    | 980          | Blue Meth          |
-| Saul Goodman     | 1600 | 460    | 520    | 920          | Better Call Saul   |
-| Gus Fring        | 2200 | 740    | 800    | 990          | Los Pollos         |
-| Mike Ehrmantraut | 2400 | 880    | 860    | 800          | Coldly Calculated  |
+| Heisenberg       | 2200 | 900    | 700    | 500          | Blue Meth          |
+| Saul Goodman     | 2200 | 500    | 700    | 900          | Better Call Saul   |
+| Gus Fring        | 2200 | 700    | 900    | 500          | Los Pollos         |
+| Mike Ehrmantraut | 2200 | 800    | 600    | 700          | Coldly Calculated  |
 
 ## Estrutura do projeto
 
 ```
 index.php               # Ponto de entrada, menu e seleção de personagens
-Arena.php               # Lógica da batalha, turnos e resolução de ações
-Character.php           # Classe abstrata com atributos e mecânicas de combate
+arena.php               # Lógica da batalha, turnos e resolução de ações
+character.php           # Classe abstrata com atributos e mecânicas de combate
 Fighter.php             # Implementação concreta de Character
 IFightable.php          # Interface de combate
 InvalidActionException.php  # Exceção para ações inválidas (ex: especial esgotada)
